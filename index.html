@@ -1,0 +1,219 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1f3a">
+
+    <title>Blue Sea Service Invoice Maker</title>
+
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header>
+        <h1>BLUE SEA SERVICE</h1>
+        <p>HVAC &amp; Security Solutions</p>
+    </header>
+
+    <main>
+
+        <!-- BUSINESS DETAILS -->
+        <section class="form-section">
+            <h2>Business Details</h2>
+
+            <input id="businessName" placeholder="Business Name">
+            <textarea id="businessAddress" placeholder="Business Address"></textarea>
+            <input id="businessPhone" placeholder="Business Phone">
+            <input id="businessGSTIN" placeholder="Business GSTIN">
+        </section>
+
+        <!-- INVOICE DETAILS -->
+        <section class="form-section">
+            <h2>Invoice Details</h2>
+
+            <input id="invoiceNumber" placeholder="Invoice Number">
+            <input id="invoiceDate" type="date">
+
+            <label for="serviceCategory">Service Category</label>
+
+            <select id="serviceCategory">
+                <option value="AC">AC Services</option>
+                <option value="CCTV">CCTV Services</option>
+                <option value="Both">AC + CCTV Services</option>
+            </select>
+        </section>
+
+        <!-- CUSTOMER DETAILS -->
+        <section class="form-section">
+            <h2>Customer Details</h2>
+
+            <input id="customerName" placeholder="Customer Name">
+            <textarea id="customerAddress" placeholder="Customer Address"></textarea>
+            <input id="customerPhone" placeholder="Customer Phone">
+            <input id="customerGSTIN" placeholder="Customer GSTIN">
+        </section>
+
+        <!-- INVOICE ITEMS -->
+        <section class="form-section">
+            <h2>Invoice Items</h2>
+
+            <div id="itemsContainer">
+
+                <div class="item-row">
+                    <input class="item-name" placeholder="Item / Service Description">
+
+                    <input class="item-qty"
+                           type="number"
+                           min="0"
+                           step="any"
+                           placeholder="Qty">
+
+                    <input class="item-unit" placeholder="Unit">
+
+                    <input class="item-rate"
+                           type="number"
+                           min="0"
+                           step="any"
+                           placeholder="Rate">
+
+                    <button type="button" class="remove-item">
+                        Remove
+                    </button>
+                </div>
+
+            </div>
+
+            <button type="button" id="addItem">
+                + Add Item
+            </button>
+        </section>
+
+        <!-- TAX DETAILS -->
+        <section class="form-section">
+            <h2>Tax Details</h2>
+
+            <label for="gstType">GST Type</label>
+
+            <select id="gstType">
+                <option value="CGST_SGST">CGST + SGST</option>
+                <option value="IGST">IGST</option>
+                <option value="NONE">No GST</option>
+            </select>
+
+            <label for="gstRate">GST Rate (%)</label>
+
+            <input id="gstRate"
+                   type="number"
+                   min="0"
+                   step="any"
+                   value="18">
+
+            <label for="roundOff">Round Off Adjustment (₹)</label>
+
+            <input id="roundOff"
+                   type="number"
+                   step="any"
+                   value="0">
+        </section>
+
+        <!-- PAYMENT DETAILS -->
+        <section class="form-section">
+            <h2>Payment Details</h2>
+
+            <textarea id="paymentTerms"
+                      placeholder="Payment Terms"></textarea>
+
+            <input id="signatory"
+                   placeholder="Authorized Signatory">
+        </section>
+
+        <!-- INVOICE SUMMARY -->
+        <section class="form-section totals">
+            <h2>Invoice Summary</h2>
+
+            <p>
+                Subtotal: ₹<span id="subtotal">0.00</span>
+            </p>
+
+            <p>
+                CGST: ₹<span id="cgst">0.00</span>
+            </p>
+
+            <p>
+                SGST: ₹<span id="sgst">0.00</span>
+            </p>
+
+            <p>
+                IGST: ₹<span id="igst">0.00</span>
+            </p>
+
+            <p>
+                Grand Total:
+                ₹<strong id="grandTotal">0.00</strong>
+            </p>
+
+            <p>
+                Amount in Words:
+                <span id="amountWords">Zero Rupees Only</span>
+            </p>
+        </section>
+
+        <!-- ACTION BUTTONS -->
+        <section class="form-section actions">
+
+            <button type="button" id="calculateBtn">
+                Calculate Invoice
+            </button>
+
+            <button type="button" id="saveInvoice">
+                Save Invoice
+            </button>
+
+            <button type="button" id="printInvoice">
+                Download PDF
+            </button>
+
+            <button type="button" id="shareInvoice">
+                Share Invoice
+            </button>
+
+        </section>
+
+        <!-- INVOICE HISTORY -->
+        <section class="form-section">
+            <h2>Invoice History</h2>
+
+            <div id="invoiceHistory">
+                <p>No saved invoices yet.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MAIN JAVASCRIPT -->
+    <script src="app.js"></script>
+
+    <!-- OFFLINE SUPPORT -->
+    <script>
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+
+                navigator.serviceWorker.register("./service-worker.js")
+                    .then(() => {
+                        console.log("Blue Sea Service offline support enabled");
+                    })
+                    .catch(error => {
+                        console.error("Offline support error:", error);
+                    });
+
+            });
+        }
+    </script>
+
+</body>
+</html>

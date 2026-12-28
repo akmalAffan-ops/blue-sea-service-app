@@ -1,0 +1,148 @@
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background: #f1f4f8;
+    color: #172337;
+    padding-bottom: 30px;
+}
+
+header {
+    background: linear-gradient(135deg, #07172c, #123e69);
+    color: white;
+    text-align: center;
+    padding: 30px 15px;
+}
+
+header h1 {
+    font-size: 28px;
+    letter-spacing: 2px;
+}
+
+header p {
+    margin-top: 8px;
+    color: #d7e8f7;
+}
+
+main {
+    width: 95%;
+    max-width: 850px;
+    margin: 20px auto;
+}
+
+.form-section {
+    background: white;
+    padding: 20px;
+    margin-bottom: 18px;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.07);
+}
+
+h2 {
+    color: #123e69;
+    font-size: 20px;
+    margin-bottom: 15px;
+    border-bottom: 2px solid #e5edf5;
+    padding-bottom: 10px;
+}
+
+input, textarea, select {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    margin: 10px 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font-size: 15px;
+    background: white;
+}
+
+textarea {
+    min-height: 65px;
+    resize: vertical;
+}
+
+label {
+    display: block;
+    margin-top: 12px;
+    font-weight: bold;
+    color: #334155;
+}
+
+button {
+    background: #123e69;
+    color: white;
+    border: none;
+    padding: 12px 17px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 14px;
+    margin: 5px 3px;
+}
+
+button:hover {
+    background: #07172c;
+}
+
+.item-row {
+    border: 1px solid #dbe3ec;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+}
+
+.remove-item {
+    background: #b42318;
+}
+
+.remove-item:hover {
+    background: #861b13;
+}
+
+.totals p {
+    margin: 12px 0;
+    font-size: 16px;
+}
+
+.totals strong {
+    color: #123e69;
+    font-size: 20px;
+}
+
+.actions {
+    text-align: center;
+}
+
+.actions button {
+    margin: 7px;
+}
+
+@media (max-width: 600px) {
+    header h1 {
+        font-size: 23px;
+    }
+
+    .form-section {
+        padding: 15px;
+    }
+
+    button {
+        width: 100%;
+        margin: 5px 0;
+    }
+
+    .item-row input {
+        margin: 8px 0;
+    }
+}
+
+@media print {
+    .actions, #addItem, .remove-item {
+        display: none !important;
+    }
+}
