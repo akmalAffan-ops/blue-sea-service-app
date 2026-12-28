@@ -1,85 +1,72 @@
-
 console.log("Blue Sea Service Invoice Maker Started");
 
-// =====================================
 // ELEMENTS
-// =====================================
-
 const itemsContainer = document.getElementById("itemsContainer");
 const addItemBtn = document.getElementById("addItem");
 const calculateBtn = document.getElementById("calculateBtn");
 const saveInvoiceBtn = document.getElementById("saveInvoice");
 const printInvoiceBtn = document.getElementById("printInvoice");
-const shareInvoiceBtn = document.getElementById("shareInvoice");
 const invoiceHistory = document.getElementById("invoiceHistory");
 
 const STORAGE_KEY = "blueSeaInvoices";
 
-// =====================================
-// HELPER FUNCTIONS
-// =====================================
-
+// BASIC FUNCTIONS
 function money(value) {
     return Number(value || 0).toFixed(2);
 }
 
 function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => ({
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
         "&": "&amp;",
         "<": "&lt;",
         ">": "&gt;",
         '"': "&quot;",
-        "'": "&#039;"
-    })[char]);
+        "'": "&#39;"
+    })[character]);
 }
 
 function getInvoices() {
     try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-    } catch {
+        const data = JSON.parse(
+            localStorage.getItem(STORAGE_KEY) || "[]"
+        );
+        return Array.isArray(data) ? data : [];
+    } catch (error) {
+        console.error("Storage reading error:", error);
         return [];
     }
 }
 
-// =====================================
-// ADD INVOICE ITEM
-// =====================================
-
+// ADD ITEM
 addItemBtn.addEventListener("click", function () {
-    const itemRow = document.createElement("div");
+    const row = document.createElement("div");
+    row.className = "item-row";
 
-    itemRow.className = "item-row";
+    row.innerHTML = `
+        <label>Item Description</label>
+        <input type="text" class="item-name" placeholder="Enter item">
 
-    itemRow.innerHTML = `
-        <input class="item-name"
-            placeholder="Item / Service Description">
+        <label>Quantity</label>
+        <input type="number" class="item-qty" value="1" min="0" step="any">
 
-        <input class="item-qty"
-            type="number" min="0" step="any"
-            placeholder="Qty">
+        <label>Unit</label>
+        <input type="text" class="item-unit" placeholder="Nos / Mtr / Job">
 
-        <input class="item-unit"
-            placeholder="Unit">
+        <label>Rate (₹)</label>
+        <input type="number" class="item-rate" placeholder="Enter rate" min="0" step="0.01">
 
-        <input class="item-rate"
-            type="number" min="0" step="any"
-            placeholder="Rate">
-
-        <button type="button" class="remove-item">
-            Remove
-        </button>
+        <button type="button" class="remove-item">Remove Item</button>
     `;
 
-    itemsContainer.appendChild(itemRow);
+    itemsContainer.appendChild(row);
 });
 
-// =====================================
-// REMOVE INVOICE ITEM
-// =====================================
-
+// REMOVE ITEM
 itemsContainer.addEventListener("click", function (event) {
     if (event.target.classList.contains("remove-item")) {
-        if (itemsContainer.querySelectorAll(".item-row").length > 1) {
+        const rows = itemsContainer.querySelectorAll(".item-row");
+
+        if (rows.length > 1) {
             event.target.closest(".item-row").remove();
             calculateInvoice();
         } else {
@@ -88,10 +75,7 @@ itemsContainer.addEventListener("click", function (event) {
     }
 });
 
-// =====================================
 // NUMBER TO WORDS
-// =====================================
-
 function numberToWords(number) {
     const ones = [
         "", "One", "Two", "Three", "Four",
@@ -103,12 +87,11 @@ function numberToWords(number) {
 
     const tens = [
         "", "", "Twenty", "Thirty", "Forty",
-        "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"
+        "Fifty", "Sixty", "Seventy",
+        "Eighty", "Ninety"
     ];
 
     function convert(n) {
-        if (n === 0) return "";
-
         if (n < 20) return ones[n];
 
         if (n < 100) {
@@ -118,17 +101,18 @@ function numberToWords(number) {
 
         if (n < 1000) {
             return ones[Math.floor(n / 100)] +
-                " Hundred " + convert(n % 100);
+                " Hundred" +
+                (n % 100 ? " " + convert(n % 100) : "");
         }
 
         return "";
     }
 
-    number = Math.floor(Math.abs(number));
+    number = Math.floor(Math.abs(Number(number) || 0));
 
-    if (number === 0) return "Zero Rupees Only";
+    if (number === 0) return "Zero";
 
-    let result = "";
+    const parts = [];
 
     const crore = Math.floor(number / 10000000);
     number %= 10000000;
@@ -139,63 +123,60 @@ function numberToWords(number) {
     const thousand = Math.floor(number / 1000);
     number %= 1000;
 
-    if (crore) result += convert(crore) + " Crore ";
-    if (lakh) result += convert(lakh) + " Lakh ";
-    if (thousand) result += convert(thousand) + " Thousand ";
-    if (number) result += convert(number);
+    if (crore) parts.push(convert(crore) + " Crore");
+    if (lakh) parts.push(convert(lakh) + " Lakh");
+    if (thousand) parts.push(convert(thousand) + " Thousand");
+    if (number) parts.push(convert(number));
 
-    return result.trim() + " Rupees Only";
+    return parts.join(" ");
 }
 
-// =====================================
-// GET INVOICE ITEMS
-// =====================================
-
-function getItems() {
-    return [...itemsContainer.querySelectorAll(".item-row")]
-        .map(row => ({
-            name: row.querySelector(".item-name").value.trim(),
-            quantity: Number(row.querySelector(".item-qty").value) || 0,
-            unit: row.querySelector(".item-unit").value.trim(),
-            rate: Number(row.querySelector(".item-rate").value) || 0
-        }))
-        .filter(item => item.name);
-}
-
-// =====================================
 // CALCULATE INVOICE
-// =====================================
-
 function calculateInvoice() {
-    const items = getItems();
+    let subtotal = 0;
 
-    const subtotal = items.reduce((total, item) => {
-        return total + item.quantity * item.rate;
-    }, 0);
+    document.querySelectorAll(".item-row").forEach(row => {
+        const qty = Math.max(
+            0,
+            Number(row.querySelector(".item-qty").value) || 0
+        );
+
+        const rate = Math.max(
+            0,
+            Number(row.querySelector(".item-rate").value) || 0
+        );
+
+        subtotal += qty * rate;
+    });
 
     const gstType = document.getElementById("gstType").value;
+
     const gstRate = Math.max(
         0,
         Number(document.getElementById("gstRate").value) || 0
     );
 
-    let cgst = 0;
-    let sgst = 0;
-    let igst = 0;
-
-    if (gstType === "CGST_SGST") {
-        cgst = subtotal * gstRate / 200;
-        sgst = subtotal * gstRate / 200;
-    } else if (gstType === "IGST") {
-        igst = subtotal * gstRate / 100;
-    }
-
     const roundOff = Number(
         document.getElementById("roundOff").value
     ) || 0;
 
+    let cgst = 0;
+    let sgst = 0;
+    let igst = 0;
+
+    const tax = subtotal * gstRate / 100;
+
+    if (gstType === "CGST_SGST") {
+        cgst = tax / 2;
+        sgst = tax / 2;
+    }
+
+    if (gstType === "IGST") {
+        igst = tax;
+    }
+
     const beforeRound = subtotal + cgst + sgst + igst;
-    const grandTotal = Math.max(0, beforeRound + roundOff);
+    const grandTotal = Math.round(beforeRound + roundOff);
 
     document.getElementById("subtotal").textContent = money(subtotal);
     document.getElementById("cgst").textContent = money(cgst);
@@ -204,49 +185,55 @@ function calculateInvoice() {
     document.getElementById("grandTotal").textContent = money(grandTotal);
 
     document.getElementById("amountWords").textContent =
-        numberToWords(grandTotal);
+        "Amount in words: " +
+        numberToWords(grandTotal) +
+        " Rupees Only";
 
     return {
-        subtotal,
-        cgst,
-        sgst,
-        igst,
-        roundOff,
-        grandTotal
+        subtotal: money(subtotal),
+        cgst: money(cgst),
+        sgst: money(sgst),
+        igst: money(igst),
+        grandTotal: money(grandTotal)
     };
 }
-
 // =====================================
-// GET COMPLETE INVOICE DATA
+// COLLECT INVOICE DATA
 // =====================================
 
 function getInvoiceData() {
     const totals = calculateInvoice();
+    const items = [];
+
+    document.querySelectorAll(".item-row").forEach(row => {
+        items.push({
+            name: row.querySelector(".item-name").value,
+            quantity: row.querySelector(".item-qty").value,
+            unit: row.querySelector(".item-unit").value,
+            rate: row.querySelector(".item-rate").value
+        });
+    });
 
     return {
+        invoiceNumber: document.getElementById("invoiceNumber").value.trim(),
+        invoiceDate: document.getElementById("invoiceDate").value,
+        serviceCategory: document.getElementById("serviceCategory").value,
         businessName: document.getElementById("businessName").value,
         businessAddress: document.getElementById("businessAddress").value,
         businessPhone: document.getElementById("businessPhone").value,
         businessGSTIN: document.getElementById("businessGSTIN").value,
-
-        invoiceNumber: document.getElementById("invoiceNumber").value.trim(),
-        invoiceDate: document.getElementById("invoiceDate").value,
-
-        serviceCategory: document.getElementById("serviceCategory").value,
-
-        customerName: document.getElementById("customerName").value.trim(),
+        customerName: document.getElementById("customerName").value,
         customerAddress: document.getElementById("customerAddress").value,
         customerPhone: document.getElementById("customerPhone").value,
         customerGSTIN: document.getElementById("customerGSTIN").value,
-
+        items: items,
         gstType: document.getElementById("gstType").value,
-        gstRate: Number(document.getElementById("gstRate").value) || 0,
-
+        gstRate: document.getElementById("gstRate").value,
+        roundOff: document.getElementById("roundOff").value,
         paymentTerms: document.getElementById("paymentTerms").value,
         signatory: document.getElementById("signatory").value,
-
-        items: getItems(),
-        ...totals
+        ...totals,
+        savedAt: new Date().toISOString()
     };
 }
 
@@ -257,39 +244,34 @@ function getInvoiceData() {
 saveInvoiceBtn.addEventListener("click", function () {
     const invoice = getInvoiceData();
 
-    if (!invoice.invoiceNumber || !invoice.customerName) {
-        alert("Enter Invoice Number and Customer Name.");
+    if (!invoice.invoiceNumber || !invoice.customerName.trim()) {
+        alert("Please enter Invoice Number and Customer Name.");
         return;
     }
 
-    if (!invoice.items.length) {
-        alert("Enter at least one invoice item.");
-        return;
-    }
-
-    let invoices = getInvoices();
+    const invoices = getInvoices();
 
     const existingIndex = invoices.findIndex(item =>
         item.invoiceNumber === invoice.invoiceNumber
     );
 
-    if (existingIndex >= 0) {
-        const confirmed = confirm(
-            "This invoice number already exists. Update it?"
-        );
-
-        if (!confirmed) return;
-
+    if (existingIndex !== -1) {
+        if (!confirm("Invoice already exists. Update this invoice?")) {
+            return;
+        }
         invoices[existingIndex] = invoice;
     } else {
         invoices.push(invoice);
     }
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(invoices));
-
-    displayInvoiceHistory();
-
-    alert("Invoice saved successfully!");
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(invoices));
+        alert("Invoice saved successfully!");
+        displayInvoiceHistory();
+    } catch (error) {
+        console.error(error);
+        alert("Unable to save invoice.");
+    }
 });
 
 // =====================================
@@ -298,235 +280,385 @@ saveInvoiceBtn.addEventListener("click", function () {
 
 function displayInvoiceHistory() {
     const invoices = getInvoices();
+    invoiceHistory.innerHTML = "";
 
-    if (!invoices.length) {
+    if (invoices.length === 0) {
         invoiceHistory.innerHTML = "<p>No saved invoices yet.</p>";
         return;
     }
 
-    invoiceHistory.innerHTML = invoices.map((invoice, index) => `
-        <div class="history-card">
-            <h3>Invoice: ${escapeHTML(invoice.invoiceNumber)}</h3>
-            <p>Customer: ${escapeHTML(invoice.customerName)}</p>
-            <p>Date: ${escapeHTML(invoice.invoiceDate)}</p>
-            <p>Total: ₹${money(invoice.grandTotal)}</p>
+    invoices.slice().reverse().forEach(invoice => {
+        const card = document.createElement("div");
+        card.className = "history-card";
 
-            <button type="button" data-view="${index}">
-                View Details
-            </button>
+        const heading = document.createElement("h3");
+        heading.textContent = "Invoice: " + (invoice.invoiceNumber || "-");
 
-            <button type="button" data-delete="${index}">
-                Delete
-            </button>
-        </div>
-    `).join("");
-}
+        const customer = document.createElement("p");
+        customer.textContent = "Customer: " + (invoice.customerName || "-");
 
-invoiceHistory.addEventListener("click", function (event) {
-    const viewIndex = event.target.dataset.view;
-    const deleteIndex = event.target.dataset.delete;
+        const date = document.createElement("p");
+        date.textContent = "Date: " + (invoice.invoiceDate || "-");
 
-    if (viewIndex !== undefined) {
-        const invoice = getInvoices()[Number(viewIndex)];
+        const total = document.createElement("p");
+        total.textContent = "Grand Total: ₹" + money(invoice.grandTotal);
 
-        alert(
-            "Invoice: " + invoice.invoiceNumber +
-            "\nCustomer: " + invoice.customerName +
-            "\nTotal: ₹" + money(invoice.grandTotal)
+        const viewBtn = document.createElement("button");
+        viewBtn.type = "button";
+        viewBtn.textContent = "View Details";
+
+        viewBtn.addEventListener("click", function () {
+            const details = [
+                "Invoice: " + (invoice.invoiceNumber || "-"),
+                "Customer: " + (invoice.customerName || "-"),
+                "Date: " + (invoice.invoiceDate || "-"),
+                "Total: ₹" + money(invoice.grandTotal),
+                "",
+                "Items:"
+            ];
+
+            (invoice.items || []).forEach(item => {
+                const quantity = item.quantity ?? item.qty ?? "-";
+
+                details.push(
+                    (item.name || "Item") +
+                    " | Qty: " + quantity +
+                    " | Unit: " + (item.unit || "-") +
+                    " | Rate: ₹" + money(item.rate)
+                );
+            });
+
+            alert(details.join("\n"));
+        });
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.textContent = "Delete Invoice";
+
+        deleteBtn.addEventListener("click", function () {
+            if (!confirm("Delete invoice " + invoice.invoiceNumber + "?")) {
+                return;
+            }
+
+            const updated = getInvoices().filter(item =>
+                item.invoiceNumber !== invoice.invoiceNumber
+            );
+
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                displayInvoiceHistory();
+            } catch (error) {
+                alert("Unable to delete invoice.");
+                console.error(error);
+            }
+        });
+
+        card.append(
+            heading,
+            customer,
+            date,
+            total,
+            viewBtn,
+            deleteBtn
         );
-    }
 
-    if (deleteIndex !== undefined) {
-        if (!confirm("Delete this invoice?")) return;
-
-        const invoices = getInvoices();
-        invoices.splice(Number(deleteIndex), 1);
-
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(invoices));
-        displayInvoiceHistory();
-    }
-});
-
-
- 
+        invoiceHistory.appendChild(card);
+    });
+}
 // =====================================
-// GENERATE PDF
+// GENERATE PDF / PRINT INVOICE
 // =====================================
 
 printInvoiceBtn.addEventListener("click", function () {
     const invoice = getInvoiceData();
 
-    if (!invoice.invoiceNumber || !invoice.customerName) {
+    if (!invoice.invoiceNumber || !invoice.customerName.trim()) {
         alert("Enter Invoice Number and Customer Name first.");
         return;
     }
 
-    if (!invoice.items.length) {
-        alert("Enter at least one invoice item.");
-        return;
-    }
-
-    // Open the print window immediately after the button click
     const printWindow = window.open("", "_blank");
 
     if (!printWindow) {
-        alert("Popup blocked. Please allow pop-ups for this website.");
+        alert("Please allow pop-ups for this app.");
         return;
     }
 
-    const rows = invoice.items.map((item, index) => `
-        <tr>
-            <td>${index + 1}</td>
-            <td>${escapeHTML(item.name)}</td>
-            <td>${item.quantity}</td>
-            <td>${escapeHTML(item.unit)}</td>
-            <td>₹${money(item.rate)}</td>
-            <td>₹${money(item.quantity * item.rate)}</td>
-        </tr>
-    `).join("");
+    const itemsHTML = invoice.items.map(item => {
+        const qty = Number(item.quantity ?? item.qty ?? 0);
+        const rate = Number(item.rate || 0);
+        const amount = qty * rate;
 
-    const html = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <meta charset="UTF-8">
-        <title>Invoice ${escapeHTML(invoice.invoiceNumber)}</title>
+        return `
+            <tr>
+                <td>${escapeHTML(item.name)}</td>
+                <td>${qty}</td>
+                <td>${escapeHTML(item.unit)}</td>
+                <td>₹${money(rate)}</td>
+                <td>₹${money(amount)}</td>
+            </tr>
+        `;
+    }).join("");
 
-        <style>
-            body {
-                font-family: Arial, sans-serif;
-                padding: 25px;
-                color: #172337;
-            }
+    const subtotal = Number(invoice.subtotal || 0);
+    const cgst = Number(invoice.cgst || 0);
+    const sgst = Number(invoice.sgst || 0);
+    const igst = Number(invoice.igst || 0);
+    const total = Number(invoice.grandTotal || 0);
 
-            header {
-                background: #0b1f3a;
-                color: white;
-                padding: 20px;
-                text-align: center;
-            }
+    const qrImageUrl = new URL(
+        "gpay-qr%20(1).webp",
+        window.location.href
+    ).href;
 
-            h2 { color: #123e69; }
+    printWindow.document.write(`
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <title>Blue Sea Service Invoice</title>
 
-            table {
-                width: 100%;
-                border-collapse: collapse;
-                margin-top: 20px;
-            }
+            <style>
+                * { box-sizing: border-box; }
 
-            th, td {
-                border: 1px solid #bbb;
-                padding: 9px;
-                text-align: left;
-            }
-
-            th { background: #e8eef5; }
-
-            .total {
-                text-align: right;
-                margin-top: 20px;
-            }
-
-            .grand {
-                font-size: 21px;
-                font-weight: bold;
-            }
-
-            .footer {
-                margin-top: 40px;
-                text-align: right;
-            }
-
-            @media print {
-                body { padding: 10px; }
-                header {
-                    print-color-adjust: exact;
-                    -webkit-print-color-adjust: exact;
+                body {
+                    font-family: Arial, sans-serif;
+                    color: #222;
+                    padding: 25px;
+                    font-size: 13px;
                 }
-            }
-        </style>
-    </head>
 
-    <body>
-        <header>
-            <h1>${escapeHTML(invoice.businessName || "BLUE SEA SERVICE")}</h1>
-            <p>HVAC &amp; Security Solutions</p>
-        </header>
+                .header {
+                    background: #0b1f3a;
+                    color: white;
+                    padding: 25px;
+                    text-align: center;
+                }
 
-        <h2>TAX INVOICE</h2>
+                .header h1 {
+                    margin: 0;
+                    letter-spacing: 2px;
+                    font-size: 25px;
+                }
 
-        <p><b>Address:</b> ${escapeHTML(invoice.businessAddress)}</p>
-        <p><b>Phone:</b> ${escapeHTML(invoice.businessPhone)}</p>
-        <p><b>GSTIN:</b> ${escapeHTML(invoice.businessGSTIN)}</p>
+                .subtitle { margin-top: 8px; }
 
-        <hr>
+                .invoice-title {
+                    text-align: center;
+                    margin-top: 25px;
+                    color: #0b1f3a;
+                    font-size: 22px;
+                }
 
-        <p><b>Invoice No:</b> ${escapeHTML(invoice.invoiceNumber)}</p>
-        <p><b>Date:</b> ${escapeHTML(invoice.invoiceDate)}</p>
-        <p><b>Service:</b> ${escapeHTML(invoice.serviceCategory)}</p>
+                .details {
+                    display: flex;
+                    justify-content: space-between;
+                    gap: 20px;
+                    margin: 25px 0;
+                }
 
-        <h3>Customer Details</h3>
+                .details > div { width: 50%; }
+                .section { margin-bottom: 22px; }
 
-        <p><b>Name:</b> ${escapeHTML(invoice.customerName)}</p>
-        <p><b>Address:</b> ${escapeHTML(invoice.customerAddress)}</p>
-        <p><b>Phone:</b> ${escapeHTML(invoice.customerPhone)}</p>
-        <p><b>GSTIN:</b> ${escapeHTML(invoice.customerGSTIN)}</p>
+                table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    margin-top: 15px;
+                }
 
-        <table>
-            <thead>
-                <tr>
-                    <th>S.No</th>
-                    <th>Description</th>
-                    <th>Qty</th>
-                    <th>Unit</th>
-                    <th>Rate</th>
-                    <th>Amount</th>
-                </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-        </table>
+                th {
+                    background: #0b1f3a;
+                    color: white;
+                }
 
-        <div class="total">
-            <p>Subtotal: ₹${money(invoice.subtotal)}</p>
-            <p>CGST: ₹${money(invoice.cgst)}</p>
-            <p>SGST: ₹${money(invoice.sgst)}</p>
-            <p>IGST: ₹${money(invoice.igst)}</p>
-            <p>Round Off: ₹${money(invoice.roundOff)}</p>
-            <p class="grand">Grand Total: ₹${money(invoice.grandTotal)}</p>
-        </div>
+                th, td {
+                    border: 1px solid #ccc;
+                    padding: 10px;
+                    text-align: left;
+                }
 
-        <p><b>Amount in Words:</b> ${numberToWords(invoice.grandTotal)}</p>
-        <p><b>Payment Terms:</b> ${escapeHTML(invoice.paymentTerms)}</p>
+                .totals {
+                    margin-left: auto;
+                    width: 280px;
+                    margin-top: 20px;
+                }
 
-        <div class="footer">
-            <p>For Blue Sea Service</p>
-            <br><br>
-            <p>${escapeHTML(invoice.signatory)}</p>
-            <p>Authorized Signatory</p>
-        </div>
-    </body>
-    </html>`;
+                .totals p {
+                    display: flex;
+                    justify-content: space-between;
+                }
 
-    printWindow.document.open();
-    printWindow.document.write(html);
+                .grand {
+                    font-size: 18px;
+                    font-weight: bold;
+                    color: #0b1f3a;
+                    border-top: 2px solid #0b1f3a;
+                    padding-top: 12px;
+                }
+
+                .amount-words {
+                    border: 1px solid #ccc;
+                    padding: 12px;
+                    margin-top: 25px;
+                }
+
+                .payment-qr {
+                    margin-top: 25px;
+                    text-align: left;
+                    page-break-inside: avoid;
+                }
+
+                .payment-qr img {
+                    width: 150px;
+                    height: 150px;
+                    object-fit: contain;
+                    border: 1px solid #ddd;
+                    padding: 6px;
+                }
+
+                .footer {
+                    margin-top: 60px;
+                    text-align: right;
+                }
+
+                @page {
+                    size: A4;
+                    margin: 15mm;
+                }
+
+                @media print {
+                    body { padding: 0; }
+
+                    .header, th {
+                        print-color-adjust: exact;
+                        -webkit-print-color-adjust: exact;
+                    }
+                }
+            </style>
+        </head>
+
+        <body>
+            <div class="header">
+                <h1>${escapeHTML(invoice.businessName)}</h1>
+                <p class="subtitle">HVAC & Security Solutions</p>
+            </div>
+
+            <h2 class="invoice-title">TAX INVOICE</h2>
+
+            <div class="details">
+                <div>
+                    <h3>Business Details</h3>
+                    <p>${escapeHTML(invoice.businessAddress)}</p>
+                    <p>Phone: ${escapeHTML(invoice.businessPhone)}</p>
+                    <p>GSTIN: ${escapeHTML(invoice.businessGSTIN)}</p>
+                </div>
+
+                <div>
+                    <h3>Invoice Details</h3>
+                    <p>Invoice No: ${escapeHTML(invoice.invoiceNumber)}</p>
+                    <p>Date: ${escapeHTML(invoice.invoiceDate)}</p>
+                    <p>Service: ${escapeHTML(invoice.serviceCategory)}</p>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>Bill To</h3>
+                <p><b>${escapeHTML(invoice.customerName)}</b></p>
+                <p>${escapeHTML(invoice.customerAddress)}</p>
+                <p>Phone: ${escapeHTML(invoice.customerPhone)}</p>
+                <p>GSTIN: ${escapeHTML(invoice.customerGSTIN)}</p>
+            </div>
+
+            <h3>Service / Material Details</h3>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Description</th>
+                        <th>Qty</th>
+                        <th>Unit</th>
+                        <th>Rate</th>
+                        <th>Amount</th>
+                    </tr>
+                </thead>
+                <tbody>${itemsHTML}</tbody>
+            </table>
+
+            <div class="totals">
+                <p><span>Subtotal:</span><span>₹${money(subtotal)}</span></p>
+                <p><span>CGST:</span><span>₹${money(cgst)}</span></p>
+                <p><span>SGST:</span><span>₹${money(sgst)}</span></p>
+                <p><span>IGST:</span><span>₹${money(igst)}</span></p>
+                <p><span>Round Off:</span><span>₹${money(invoice.roundOff)}</span></p>
+                <p class="grand">
+                    <span>Grand Total:</span>
+                    <span>₹${money(total)}</span>
+                </p>
+            </div>
+
+            <div class="amount-words">
+                <b>Amount in Words:</b>
+                <p>${escapeHTML(numberToWords(total))} Rupees Only</p>
+            </div>
+
+            <div class="section">
+                <h3>Payment Terms</h3>
+                <p>${escapeHTML(invoice.paymentTerms)}</p>
+            </div>
+
+            <div class="payment-qr">
+                <h3>Pay with Google Pay</h3>
+                <p>Scan this QR code to make a payment.</p>
+                <img id="paymentQr"
+                     src="${qrImageUrl}"
+                     alt="Google Pay QR Code">
+            </div>
+
+            <div class="footer">
+                <p>For ${escapeHTML(invoice.businessName)}</p>
+                <br><br>
+                <p>Authorized Signatory</p>
+                <p>${escapeHTML(invoice.signatory)}</p>
+            </div>
+        </body>
+        </html>
+    `);
+
     printWindow.document.close();
 
-    printWindow.onload = function () {
+    const qrImage = printWindow.document.getElementById("paymentQr");
+
+    const startPrint = function () {
         printWindow.focus();
         printWindow.print();
     };
+
+    if (qrImage) {
+        if (qrImage.complete && qrImage.naturalWidth > 0) {
+            startPrint();
+        } else {
+            qrImage.addEventListener("load", startPrint, { once: true });
+
+            qrImage.addEventListener("error", function () {
+                alert("QR image could not load. Check that gpay-qr (1).webp is in the app folder.");
+                startPrint();
+            }, { once: true });
+        }
+    } else {
+        startPrint();
+    }
 });
-
-
 // =====================================
-// WHATSAPP SHARE
+// WHATSAPP SHARE INVOICE SUMMARY
 // =====================================
+
+const shareInvoiceBtn = document.getElementById("shareInvoice");
 
 if (shareInvoiceBtn) {
     shareInvoiceBtn.addEventListener("click", function () {
         const invoice = getInvoiceData();
 
-        if (!invoice.invoiceNumber || !invoice.customerName) {
+        if (!invoice.invoiceNumber || !invoice.customerName.trim()) {
             alert("Enter Invoice Number and Customer Name first.");
             return;
         }
@@ -536,10 +668,10 @@ if (shareInvoiceBtn) {
             "HVAC & Security Solutions",
             "",
             "Invoice Summary",
-            "Invoice No: " + invoice.invoiceNumber,
-            "Date: " + invoice.invoiceDate,
-            "Customer: " + invoice.customerName,
-            "Service: " + invoice.serviceCategory,
+            "Invoice No: " + (invoice.invoiceNumber || "-"),
+            "Date: " + (invoice.invoiceDate || "-"),
+            "Customer: " + (invoice.customerName || "-"),
+            "Service: " + (invoice.serviceCategory || "-"),
             "Grand Total: ₹" + money(invoice.grandTotal),
             "",
             "Thank you for choosing Blue Sea Service."
@@ -548,7 +680,7 @@ if (shareInvoiceBtn) {
         const whatsappURL =
             "https://wa.me/?text=" + encodeURIComponent(message);
 
-        window.open(whatsappURL, "_blank");
+        window.open(whatsappURL, "_blank", "noopener,noreferrer");
     });
 }
 
@@ -558,33 +690,24 @@ if (shareInvoiceBtn) {
 
 document.addEventListener("input", function (event) {
     if (
-        event.target.closest("#itemsContainer") ||
-        event.target.id === "gstRate" ||
-        event.target.id === "roundOff"
+        event.target.matches(
+            ".item-qty, .item-rate, #gstRate, #roundOff"
+        )
     ) {
         calculateInvoice();
     }
 });
 
-document.addEventListener("change", function (event) {
-    if (
-        event.target.id === "gstType" ||
-        event.target.id === "gstRate"
-    ) {
-        calculateInvoice();
-    }
-});
+document.getElementById("gstType")
+    .addEventListener("change", calculateInvoice);
 
-calculateBtn.addEventListener("click", function () {
-    calculateInvoice();
-    alert("Invoice calculated successfully!");
-});
+calculateBtn.addEventListener("click", calculateInvoice);
 
 // =====================================
-// START APP
+// INITIAL LOAD
 // =====================================
 
 calculateInvoice();
 displayInvoiceHistory();
 
-console.log("Invoice calculation and saving features loaded.");
+console.log("Blue Sea Service Invoice Maker Loaded Successfully.");
