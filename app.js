@@ -406,10 +406,8 @@ printInvoiceBtn.addEventListener("click", function () {
     const igst = Number(invoice.igst || 0);
     const total = Number(invoice.grandTotal || 0);
 
-    const qrImageUrl = new URL(
-        "gpay-qr%20(1).webp",
-        window.location.href
-    ).href;
+    const qrImageUrl =
+    "https://akmalaffan-ops.github.io/blue-sea-service-app/gpay-qr%20(1).webp";
 
     printWindow.document.write(`
         <!DOCTYPE html>
@@ -627,11 +625,13 @@ printInvoiceBtn.addEventListener("click", function () {
     printWindow.document.close();
 
     const qrImage = printWindow.document.getElementById("paymentQr");
+const startPrint = function () {
+    printWindow.focus();
 
-    const startPrint = function () {
-        printWindow.focus();
+    setTimeout(function () {
         printWindow.print();
-    };
+    }, 1000);
+};
 
     if (qrImage) {
         if (qrImage.complete && qrImage.naturalWidth > 0) {
